@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from 'react-query';
 import { candidateInterviewsAPI } from '../services/api';
 import Button from '../components/UI/Button';
@@ -12,6 +13,7 @@ import Modal from '../components/UI/Modal';
 import { ResponsiveForm } from '../components/UI/ResponsiveForm';
 
 const CandidateInterviews = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('upcoming');
   const [selectedInterview, setSelectedInterview] = useState(null);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
@@ -24,14 +26,17 @@ const CandidateInterviews = () => {
   const queryClient = useQueryClient();
 
   // Fetch interviews
-  const { data: interviewsData, isLoading: interviewsLoading, error: interviewsError } = useQuery({
+  const { data: interviewsData, isLoading: interviewsLoading, error: interviewsError, refetch } = useQuery({
     queryKey: ['candidate-interviews', activeTab],
     queryFn: () => candidateInterviewsAPI.getMyInterviews({ 
       status: activeTab === 'all' || activeTab === 'upcoming' ? undefined : activeTab.toUpperCase(),
       sortBy: 'scheduledAt',
       sortOrder: 'asc'
     }),
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 0, // Always fetch fresh data
+    cacheTime: 0, // Don't cache
+    refetchOnMount: true, // Refetch when component mounts
+    refetchOnWindowFocus: true, // Refetch when window regains focus
   });
 
   // Fetch application status
@@ -81,20 +86,73 @@ const CandidateInterviews = () => {
   const interviews = interviewsData?.data || [];
   const applications = applicationsData?.data || [];
 
-  // Filter interviews based on active tab
-  const filteredInterviews = interviews.filter(interview => {
-    switch (activeTab) {
-      case 'upcoming':
-        return isUpcoming(interview.scheduledAt) && interview.status === 'SCHEDULED';
-      case 'confirmed':
-        return interview.status === 'CONFIRMED';
-      case 'completed':
-        return interview.status === 'COMPLETED';
-      case 'all':
-      default:
-        return true;
+  // Debug logging
+  useEffect(() => {
+    if (interviewsData) {
+      console.log('📋 Interviews Data:', interviewsData);
+      console.log('📋 Interviews Array:', interviews);
+      console.log('📋 Active Tab:', activeTab);
     }
-  });
+    if (interviewsError) {
+      console.error('❌ Interviews Error:', interviewsError);
+    }
+  }, [interviewsData, interviews, activeTab, interviewsError]);
+
+  // Auto-refresh every 30 seconds to catch new interviews
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refetch();
+    }, 30000); // 30 seconds
+
+    return () => clearInterval(interval);
+  }, [refetch]);
+
+  // Helper function to check if interview is upcoming (defined before useMemo)
+  const isUpcoming = React.useCallback((scheduledAt) => {
+    if (!scheduledAt) return false;
+    
+    const interviewDate = new Date(scheduledAt);
+    const now = new Date();
+    
+    // Consider interview "upcoming" if it's today or in the future
+    // Reset time to compare just dates (ignore time component)
+    const interviewDay = new Date(interviewDate.getFullYear(), interviewDate.getMonth(), interviewDate.getDate());
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    
+    // If interview is today or in the future, it's upcoming
+    const isUpcomingResult = interviewDay >= today;
+    
+    // Debug logging (remove in production)
+    if (process.env.NODE_ENV === 'development') {
+      console.log('🔍 isUpcoming check:', {
+        scheduledAt,
+        interviewDate: interviewDate.toISOString(),
+        interviewDay: interviewDay.toISOString(),
+        today: today.toISOString(),
+        now: now.toISOString(),
+        result: isUpcomingResult
+      });
+    }
+    
+    return isUpcomingResult;
+  }, []);
+
+  // Filter interviews based on active tab
+  const filteredInterviews = React.useMemo(() => {
+    return interviews.filter(interview => {
+      switch (activeTab) {
+        case 'upcoming':
+          return isUpcoming(interview.scheduledAt) && interview.status === 'SCHEDULED';
+        case 'confirmed':
+          return interview.status === 'CONFIRMED';
+        case 'completed':
+          return interview.status === 'COMPLETED';
+        case 'all':
+        default:
+          return true;
+      }
+    });
+  }, [interviews, activeTab, isUpcoming]);
 
   const handleConfirmInterview = (interviewId) => {
     if (window.confirm('Are you sure you want to confirm your attendance for this interview?')) {
@@ -130,6 +188,27 @@ const CandidateInterviews = () => {
     }
   };
 
+  const handleJoinInterview = (interview) => {
+    // For AI interviews, navigate to AI Interview page
+    if (interview.interviewType === 'AI') {
+      navigate('/candidate-portal/ai-interview', { 
+        state: { 
+          interviewId: interview._id,
+          jobPosting: interview.jobPosting,
+          interview: interview
+        } 
+      });
+    } 
+    // For VIDEO interviews with meeting link, open in new tab
+    else if (interview.interviewType === 'VIDEO' && interview.meetingLink) {
+      window.open(interview.meetingLink, '_blank');
+    }
+    // For other types or if no meeting link, show message
+    else {
+      alert('Meeting link not available. Please contact the interviewer for details.');
+    }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'SCHEDULED': return 'text-blue-600 bg-blue-50';
@@ -158,10 +237,6 @@ const CandidateInterviews = () => {
       date: date.toLocaleDateString(),
       time: date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
-  };
-
-  const isUpcoming = (scheduledAt) => {
-    return new Date(scheduledAt) > new Date();
   };
 
   const canReschedule = (interview) => {
@@ -350,14 +425,15 @@ const CandidateInterviews = () => {
                           </Button>
                         )}
 
-                        {interview.meetingLink && (
+                        {/* Join Interview Button - Show for upcoming interviews that are confirmed or scheduled */}
+                        {upcoming && (interview.status === 'SCHEDULED' || interview.status === 'CONFIRMED') && (
                           <Button
                             variant="primary"
                             size="sm"
-                            onClick={() => window.open(interview.meetingLink, '_blank')}
+                            onClick={() => handleJoinInterview(interview)}
                           >
-                            <Icon name="external-link" className="w-4 h-4 mr-1" />
-                            Join Interview
+                            <Icon name={interview.interviewType === 'AI' ? 'cpu-chip' : 'video-camera'} className="w-4 h-4 mr-1" />
+                            {interview.interviewType === 'AI' ? 'Start AI Interview' : 'Join Interview'}
                           </Button>
                         )}
                       </div>

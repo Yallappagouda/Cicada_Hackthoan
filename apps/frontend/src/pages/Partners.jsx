@@ -29,12 +29,6 @@ const Partners = () => {
       category: 'Communication'
     },
     {
-      name: 'Zoom',
-      logo: 'https://via.placeholder.com/150x80/2D8CFF/FFFFFF?text=Zoom',
-      description: 'Video interviews and virtual meetings',
-      category: 'Video Conferencing'
-    },
-    {
       name: 'Google Workspace',
       logo: 'https://via.placeholder.com/150x80/4285F4/FFFFFF?text=Google',
       description: 'Gmail, Calendar, and Drive integration',

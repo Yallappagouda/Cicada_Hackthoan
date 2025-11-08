@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const database = require('../database/connection');
 const { authenticateCandidate } = require('../middleware/authMiddleware');
+const { ObjectId } = require('mongodb');
 const Queue = require('bull');
 
 // Initialize email queue
@@ -20,13 +21,32 @@ try {
 
 // Get candidate's interviews
 router.get('/my-interviews', authenticateCandidate, async (req, res) => {
+  // Set cache-control headers to prevent browser caching
+  res.set({
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0'
+  });
+  
   try {
     const candidateId = req.candidateId;
-    const { status, sortBy = 'scheduledAt', sortOrder = 'asc' } = req.query;
+    // Filter out cache-busting parameters
+    const { status, sortBy = 'scheduledAt', sortOrder = 'asc', _t, ...rest } = req.query;
 
-    // Build filter
-    const filter = { candidateId };
-    if (status) filter.status = status;
+    // Ensure candidateId is ObjectId for proper matching
+    const candidateObjectId = ObjectId.isValid(candidateId) ? new ObjectId(candidateId) : candidateId;
+
+    // Build filter - try both ObjectId and string formats to handle any existing data inconsistencies
+    const filter = {
+      $or: [
+        { candidateId: candidateObjectId },
+        { candidateId: candidateId.toString() },
+        { candidateId: candidateObjectId.toString() }
+      ]
+    };
+    if (status) {
+      filter.status = status;
+    }
 
     // Build sort
     const sort = {};
@@ -230,10 +250,23 @@ router.post('/interview/:interviewId/confirm', authenticateCandidate, async (req
     const { interviewId } = req.params;
     const candidateId = req.candidateId;
 
-    const interview = await database.findOne('interviews', { 
-      _id: interviewId,
-      candidateId 
+    // Ensure interviewId and candidateId are ObjectIds for proper matching
+    const interviewObjectId = ObjectId.isValid(interviewId) ? new ObjectId(interviewId) : interviewId;
+    const candidateObjectId = ObjectId.isValid(candidateId) ? new ObjectId(candidateId) : candidateId;
+
+    // Try to find interview with both ObjectId and string formats
+    let interview = await database.findOne('interviews', { 
+      _id: interviewObjectId,
+      candidateId: candidateObjectId
     });
+    
+    // If not found, try with string format
+    if (!interview) {
+      interview = await database.findOne('interviews', { 
+        _id: interviewId,
+        candidateId: candidateId.toString()
+      });
+    }
     
     if (!interview) {
       return res.status(404).json({
@@ -249,10 +282,10 @@ router.post('/interview/:interviewId/confirm', authenticateCandidate, async (req
       });
     }
 
-    // Update interview with confirmation
+    // Update interview with confirmation (use the found interview's _id)
     await database.updateOne(
       'interviews',
-      { _id: interviewId },
+      { _id: interview._id },
       { 
         $set: { 
           candidateConfirmed: true,

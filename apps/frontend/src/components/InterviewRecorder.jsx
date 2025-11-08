@@ -196,7 +196,7 @@ const InterviewRecorder = ({ interview, onRecordingComplete, onClose }) => {
                 value={meetingLink}
                 onChange={(e) => setMeetingLink(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="https://zoom.us/j/123456789"
+                placeholder="https://meet.jit.si/YourRoomName"
               />
             </div>
 

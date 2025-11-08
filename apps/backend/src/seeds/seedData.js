@@ -67,12 +67,12 @@ const seedData = async () => {
     const departmentResults = await database.insertMany('departments', departments);
     console.log(`✅ Created ${departmentResults.insertedCount} departments`);
 
-    // Create essential users only (Admin and HR)
-    console.log('👥 Creating essential users...');
+    // Create demo users (Admin, HR, Manager, Employee, Candidate)
+    console.log('👥 Creating demo users...');
     
     const users = [
       {
-        email: 'admin@fwcit.com',
+        email: 'admin@mastersolisinfotech.com',
         username: 'admin',
         password: await bcrypt.hash('admin123', 12),
         role: 'ADMIN',
@@ -81,10 +81,28 @@ const seedData = async () => {
         updatedAt: new Date()
       },
       {
-        email: 'hr@fwchrms.com',
+        email: 'hr@mastersolisinfotech.com',
         username: 'hr_manager',
         password: await bcrypt.hash('HR@2024!', 12),
         role: 'HR',
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        email: 'manager@mastersolisinfotech.com',
+        username: 'manager',
+        password: await bcrypt.hash('manager123', 12),
+        role: 'MANAGER',
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        email: 'employee@mastersolisinfotech.com',
+        username: 'employee',
+        password: await bcrypt.hash('employee123', 12),
+        role: 'EMPLOYEE',
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date()
@@ -93,6 +111,81 @@ const seedData = async () => {
 
     const userResults = await database.insertMany('users', users);
     console.log(`✅ Created ${userResults.insertedCount} users`);
+
+    // Create employee records for Admin, HR, Manager, and Employee
+    console.log('💼 Creating employee records...');
+    const employees = [
+      {
+        userId: userResults.insertedIds[0],
+        firstName: 'Admin',
+        lastName: 'User',
+        position: 'System Administrator',
+        department: departments[0].name,
+        hireDate: new Date(),
+        isActive: true,
+        isOnProbation: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        userId: userResults.insertedIds[1],
+        firstName: 'HR',
+        lastName: 'Manager',
+        position: 'HR Manager',
+        department: departments[0].name,
+        hireDate: new Date(),
+        isActive: true,
+        isOnProbation: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        userId: userResults.insertedIds[2],
+        firstName: 'Manager',
+        lastName: 'User',
+        position: 'Team Manager',
+        department: departments[1].name,
+        hireDate: new Date(),
+        isActive: true,
+        isOnProbation: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      {
+        userId: userResults.insertedIds[3],
+        firstName: 'Employee',
+        lastName: 'User',
+        position: 'Software Developer',
+        department: departments[1].name,
+        hireDate: new Date(),
+        isActive: true,
+        isOnProbation: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+    ];
+
+    const employeeResults = await database.insertMany('employees', employees);
+    console.log(`✅ Created ${employeeResults.insertedCount} employee records`);
+
+    // Create candidate user
+    console.log('👤 Creating candidate user...');
+    const candidate = {
+      email: 'candidate.demo@mastersolisinfotech.com',
+      password: await bcrypt.hash('candidate123', 12),
+      firstName: 'Demo',
+      lastName: 'Candidate',
+      phone: '+1234567890',
+      status: 'ACTIVE',
+      profileComplete: false,
+      resumeUploaded: false,
+      invitedBy: 'SELF_REGISTERED',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    const candidateResult = await database.insertOne('candidates', candidate);
+    console.log('✅ Created candidate user');
 
     // Create 10 diverse job postings
     console.log('💼 Creating job postings...');
@@ -313,12 +406,17 @@ const seedData = async () => {
     console.log(`✅ Created ${jobResults.insertedCount} job postings`);
 
     console.log('🎉 Database seeding completed successfully!');
-    console.log('\n📋 Login Credentials:');
-    console.log('Admin: admin@fwcit.com / admin123');
-    console.log('HR: hr@fwchrms.com / HR@2024!');
+    console.log('\n📋 Demo Login Credentials:');
+    console.log('Admin (Full access): admin@mastersolisinfotech.com / admin123');
+    console.log('HR (HR access): hr@mastersolisinfotech.com / HR@2024!');
+    console.log('Manager (Team access): manager@mastersolisinfotech.com / manager123');
+    console.log('Employee (Basic access): employee@mastersolisinfotech.com / employee123');
+    console.log('Candidate (Job portal): candidate.demo@mastersolisinfotech.com / candidate123');
     console.log('\n📋 Created Resources:');
     console.log(`- ${departmentResults.insertedCount} departments`);
-    console.log(`- ${userResults.insertedCount} users (Admin & HR)`);
+    console.log(`- ${userResults.insertedCount} users (Admin, HR, Manager, Employee)`);
+    console.log(`- ${employeeResults.insertedCount} employee records`);
+    console.log(`- 1 candidate user`);
     console.log(`- ${jobResults.insertedCount} job postings`);
     console.log('\n💼 Job Postings Created:');
     jobPostings.forEach((job, index) => {

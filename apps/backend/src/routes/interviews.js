@@ -93,17 +93,31 @@ router.post('/schedule', verifyToken, async (req, res) => {
       });
     }
 
+    // For VIDEO and PANEL interviews, use AI interview system (no external meeting link needed)
+    let finalMeetingLink = null;
+    if (interviewType === 'VIDEO' || interviewType === 'PANEL') {
+      // AI interview is handled internally, no external meeting link
+      finalMeetingLink = null;
+    } else {
+      finalMeetingLink = meetingLink || null;
+    }
+
     // Create interview record
+    // Ensure candidateId is stored as ObjectId for consistent querying
+    const candidateObjectId = ObjectId.isValid(attachment.candidateId) 
+      ? new ObjectId(attachment.candidateId) 
+      : attachment.candidateId;
+    
     const interview = {
       attachmentId,
-      candidateId: attachment.candidateId,
+      candidateId: candidateObjectId, // Store as ObjectId for proper matching
       jobPostingId: attachment.jobPostingId,
       scheduledBy: req.user._id,
       scheduledByName: req.user.name,
       scheduledAt: new Date(scheduledAt),
       interviewType,
       location: location || null,
-      meetingLink: meetingLink || null,
+      meetingLink: finalMeetingLink || null,
       interviewNotes: interviewNotes || '',
       interviewers: Array.isArray(interviewers) ? interviewers : [],
       duration: parseInt(duration) || 60,
@@ -149,7 +163,7 @@ router.post('/schedule', verifyToken, async (req, res) => {
           scheduledAt: interview.scheduledAt,
           type: interviewType,
           location: location,
-          meetingLink: meetingLink,
+          meetingLink: finalMeetingLink,
           duration: duration,
           interviewers: interviewers,
           scheduledByName: req.user.name
@@ -174,7 +188,7 @@ router.post('/schedule', verifyToken, async (req, res) => {
           scheduledAt: interview.scheduledAt,
           interviewType,
           location,
-          meetingLink,
+          meetingLink: finalMeetingLink,
           duration
         }
       }
@@ -211,7 +225,7 @@ router.post('/schedule-ai', verifyToken, async (req, res) => {
     if (!jobPosting) return res.status(404).json({ success: false, message: 'Job posting not found' });
 
     const interview = {
-      candidateId: normalizedCandidateId,
+      candidateId: normalizedCandidateId, // Ensure ObjectId format
       jobPostingId: normalizedJobPostingId,
       scheduledBy: req.user._id,
       scheduledByName: req.user.name,

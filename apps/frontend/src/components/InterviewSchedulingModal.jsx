@@ -81,10 +81,10 @@ const InterviewSchedulingModal = ({ attachment, onClose, onSuccess }) => {
 
   const getInterviewTypeDescription = (type) => {
     switch (type) {
-      case 'VIDEO': return 'Video call interview (Zoom, Teams, etc.)';
+      case 'VIDEO': return 'AI-powered video interview with real-time analysis';
       case 'PHONE': return 'Phone call interview';
       case 'IN_PERSON': return 'In-person interview at office';
-      case 'PANEL': return 'Panel interview with multiple interviewers';
+      case 'PANEL': return 'AI-powered panel interview with real-time analysis';
       default: return '';
     }
   };
@@ -213,19 +213,20 @@ const InterviewSchedulingModal = ({ attachment, onClose, onSuccess }) => {
           )}
 
           {(formData.interviewType === 'VIDEO' || formData.interviewType === 'PANEL') && (
-            <div>
-              <label htmlFor="meetingLink" className="block text-sm font-medium text-gray-700 mb-2">
-                Meeting Link
-              </label>
-              <input
-                type="url"
-                id="meetingLink"
-                name="meetingLink"
-                value={formData.meetingLink}
-                onChange={handleInputChange}
-                className="input-field"
-                placeholder="https://zoom.us/j/123456789 or https://teams.microsoft.com/l/meetup-join/..."
-              />
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-start">
+                <div className="flex-shrink-0">
+                  <svg className="h-5 w-5 text-blue-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div className="ml-3">
+                  <h4 className="text-sm font-medium text-blue-800">AI-Powered Interview</h4>
+                  <p className="text-sm text-blue-700 mt-1">
+                    This interview will use our AI interview system with real-time emotion analysis, speech-to-text transcription, and intelligent scoring. The candidate will access it through their candidate portal.
+                  </p>
+                </div>
+              </div>
             </div>
           )}
 

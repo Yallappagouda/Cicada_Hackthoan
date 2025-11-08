@@ -19,7 +19,6 @@ const Integrations = () => {
       items: [
         { name: 'Slack', description: 'HR notifications and updates' },
         { name: 'Microsoft Teams', description: 'Team collaboration and meetings' },
-        { name: 'Zoom', description: 'Video conferencing for interviews' },
         { name: 'Google Workspace', description: 'Email and calendar integration' }
       ]
     },

@@ -49,6 +49,7 @@ import CandidateInterviews from './pages/CandidateInterviews'
 import CandidateProfile from './pages/CandidateProfile'
 import CandidateJobs from './pages/CandidateJobs'
 import CandidateApplications from './pages/CandidateApplications'
+import AIInterview from './pages/AIInterview'
 import PersonalizedDashboard from './pages/PersonalizedDashboard'
 import InterviewManagement from './pages/InterviewManagement'
 import CandidateConversion from './pages/CandidateConversion'
@@ -184,6 +185,7 @@ function App() {
                   <Route path="dashboard" element={<CandidateDashboard />} />
                   <Route path="resume" element={<CandidateResumeUpload />} />
                   <Route path="interviews" element={<CandidateInterviews />} />
+                  <Route path="ai-interview" element={<AIInterview />} />
                   <Route path="profile" element={<CandidateProfile />} />
                   <Route path="jobs" element={<CandidateJobs />} />
                   <Route path="applications" element={<CandidateApplications />} />
@@ -314,6 +316,7 @@ function App() {
                 }>
                   <Route index element={<ServiceManagement />} />
                 </Route>
+
 
                 {/* Catch-all route - redirect to appropriate dashboard */}
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />

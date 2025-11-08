@@ -16,7 +16,6 @@ const CandidateResumeUpload = () => {
   const [showPreview, setShowPreview] = useState(false)
   const fileInputRef = useRef(null)
 
-
   // Reset validation error when file changes
   useEffect(() => {
     if (uploadedFile) {
@@ -48,6 +47,8 @@ const CandidateResumeUpload = () => {
     if (e.target.files && e.target.files[0]) {
       handleFile(e.target.files[0])
     }
+    // Reset the input value to allow selecting the same file again
+    e.target.value = '';
   }
 
   const validateFile = (file) => {
@@ -160,6 +161,15 @@ const CandidateResumeUpload = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
+      {/* Hidden file input - must be at root level for programmatic clicks to work in all browsers */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        onChange={handleFileInput}
+        style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }}
+        tabIndex={-1}
+      />
       {/* Enhanced Page Header */}
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
@@ -269,7 +279,17 @@ const CandidateResumeUpload = () => {
             onDragLeave={handleDrag}
             onDragOver={handleDrag}
             onDrop={handleDrop}
-            onClick={() => !uploadStatus && fileInputRef.current?.click()}
+            onClick={(e) => {
+              // Don't trigger if clicking directly on the file input
+              if (e.target === fileInputRef.current || e.target.tagName === 'INPUT') {
+                return;
+              }
+              
+              // Trigger file input click immediately (must be in user-initiated event)
+              if (fileInputRef.current) {
+                fileInputRef.current.click();
+              }
+            }}
           >
             {/* Background Pattern */}
             <div className="absolute inset-0 opacity-5 pointer-events-none">
@@ -409,13 +429,6 @@ const CandidateResumeUpload = () => {
               )}
             </AnimatePresence>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx"
-              onChange={handleFileInput}
-              className="hidden"
-            />
           </div>
 
           {/* File Preview - Enhanced */}

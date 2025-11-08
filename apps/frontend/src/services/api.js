@@ -23,6 +23,11 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`
     }
     
+    // Don't set Content-Type for FormData (let browser set it with boundary)
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type']
+    }
+    
     // Add cache-busting headers for job postings
     if (config.url?.includes('job-postings')) {
       config.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
@@ -33,7 +38,8 @@ api.interceptors.request.use(
     console.log('🔍 API Request:', config.method?.toUpperCase(), config.url, {
       hasToken: !!token,
       tokenType: token ? (localStorage.getItem('token') ? 'regular' : 'candidate') : 'none',
-      data: config.data
+      isFormData: config.data instanceof FormData,
+      contentType: config.headers['Content-Type']
     })
     return config
   },
@@ -268,6 +274,12 @@ export const aiAPI = {
     api.post('/ai/interview/start', { candidateId, jobRole }),
   submitAnswer: (sessionId, answer, questionId) => 
     api.post('/ai/interview/answer', { sessionId, answer, questionId }),
+  
+  // Candidate-specific interview endpoints
+  startCandidateInterview: (jobRole) => 
+    api.post('/ai/candidate/interview/start', { jobRole }),
+  submitCandidateAnswer: (sessionId, answer, questionId) => 
+    api.post('/ai/candidate/interview/answer', { sessionId, answer, questionId }),
   getNextQuestion: (sessionId) => 
     api.get(`/ai/interview/question/${sessionId}`),
   generateInterviewReport: (sessionId) => 
@@ -460,8 +472,20 @@ export const settingsAPI = {
 export const candidateInterviewsAPI = {
   // Get candidate's interviews
   getMyInterviews: async (params = {}) => {
-    const queryParams = new URLSearchParams(params).toString();
-    const response = await api.get(`/candidate-interviews/my-interviews?${queryParams}`);
+    // Remove undefined values and add cache-busting timestamp
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([_, v]) => v !== undefined)
+    );
+    cleanParams._t = Date.now(); // Cache-busting timestamp
+    
+    const queryParams = new URLSearchParams(cleanParams).toString();
+    const response = await api.get(`/candidate-interviews/my-interviews?${queryParams}`, {
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      }
+    });
     return response.data;
   },
 

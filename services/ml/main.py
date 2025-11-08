@@ -11,7 +11,7 @@ from typing import Dict, List, Any, Optional
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, BackgroundTasks, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, BackgroundTasks, WebSocket, WebSocketDisconnect, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
@@ -48,16 +48,6 @@ except Exception as e:
     print(f"Warning: AI modules not available: {e}")
     AI_SERVICES_AVAILABLE = False
 
-# Import Zoom interview analysis router if present (optional)
-try:
-    import sys
-    sys.path.append(os.path.join(os.path.dirname(__file__), 'interview_realtime'))
-    from zoom_interview_router import router as zoom_router  # type: ignore
-    ZOOM_SERVICES_AVAILABLE = True
-except Exception as e:
-    print(f"Warning: Zoom services not available: {e}")
-    ZOOM_SERVICES_AVAILABLE = False
-
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -79,16 +69,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Include routers
-if ZOOM_SERVICES_AVAILABLE:
-    try:
-        app.include_router(zoom_router)
-        logger.info("Zoom Interview Analysis router included")
-    except Exception as e:
-        logger.warning(f"Failed to include zoom router: {e}")
-else:
-    logger.info("Zoom Interview Analysis router not available")
 
 # Security
 security = HTTPBearer()
@@ -601,9 +581,19 @@ async def get_interview_question(session_id: str):
 
 
 @app.post("/api/interview/answer/{session_id}", response_model=APIResponse)
-async def submit_interview_answer(session_id: str, answer_text: str, question_id: str):
+async def submit_interview_answer(session_id: str, request: Request):
     """Submit interview answer"""
     try:
+        # Get request body
+        body = await request.json()
+        answer_text = body.get('answer_text', '')
+        question_id = body.get('question_id', '')
+        
+        if not answer_text:
+            raise HTTPException(status_code=400, detail="answer_text is required")
+        if not question_id:
+            raise HTTPException(status_code=400, detail="question_id is required")
+        
         if session_id not in interview_sessions:
             raise HTTPException(status_code=404, detail="Session not found")
 
@@ -847,15 +837,43 @@ async def websocket_interview_endpoint(websocket: WebSocket, session_id: str):
                 await manager.send_personal_message(json.dumps({"type": "progress_update", "data": {"progress": message.get("progress")}}), websocket)
 
             elif mtype == "transcript_line":
-                # Example: process a line of transcript and return sentiment/emotion
+                # Process a line of transcript and return sentiment/emotion
                 line = message.get("text", "")
                 analysis = {}
                 try:
                     if sentiment_analyzer:
-                        sentiment = sentiment_analyzer(line)
-                        analysis["sentiment"] = sentiment
-                except Exception:
-                    pass
+                        sentiment_result = sentiment_analyzer(line)
+                        # Handle both list and dict formats from transformers
+                        if isinstance(sentiment_result, list) and len(sentiment_result) > 0:
+                            sentiment_result = sentiment_result[0]
+                        analysis["sentiment"] = {
+                            "label": sentiment_result.get("label", "NEUTRAL").lower(),
+                            "score": sentiment_result.get("score", 0.5)
+                        }
+                    elif emotion_analyzer:
+                        # Fallback to emotion analyzer's text sentiment if transformers not available
+                        text_sentiment = emotion_analyzer.analyze_text_sentiment(line)
+                        analysis["sentiment"] = {
+                            "label": text_sentiment.get("sentiment", "neutral"),
+                            "score": text_sentiment.get("sentiment_score", 0.5)
+                        }
+                    else:
+                        # Basic keyword-based sentiment as last resort
+                        text_lower = line.lower()
+                        positive_words = ['good', 'great', 'excellent', 'amazing', 'wonderful', 'perfect', 'yes', 'sure', 'definitely']
+                        negative_words = ['bad', 'terrible', 'awful', 'no', 'never', 'worst', 'difficult', 'problem']
+                        positive_count = sum(1 for word in positive_words if word in text_lower)
+                        negative_count = sum(1 for word in negative_words if word in text_lower)
+                        if positive_count > negative_count:
+                            analysis["sentiment"] = {"label": "positive", "score": min(0.5 + (positive_count * 0.1), 1.0)}
+                        elif negative_count > positive_count:
+                            analysis["sentiment"] = {"label": "negative", "score": min(0.5 + (negative_count * 0.1), 1.0)}
+                        else:
+                            analysis["sentiment"] = {"label": "neutral", "score": 0.5}
+                except Exception as e:
+                    logger.error(f"Sentiment analysis error: {e}")
+                    analysis["sentiment"] = {"label": "neutral", "score": 0.5}
+                
                 try:
                     if nlp_model:
                         doc = nlp_model(line)

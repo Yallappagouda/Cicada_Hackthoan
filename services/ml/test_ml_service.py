@@ -78,16 +78,6 @@ def test_report_generator():
         print(f"ERROR: Report generator error: {e}")
         return False
 
-def test_zoom_modules():
-    """Test Zoom interview modules"""
-    try:
-        sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'interview_realtime'))
-        from zoom_interview_router import router
-        print("OK: Zoom modules working")
-        return True
-    except Exception as e:
-        print(f"ERROR: Zoom modules error: {e}")
-        return False
 
 def main():
     """Run all tests"""
@@ -101,7 +91,6 @@ def main():
         ("Interview Bot", test_interview_bot),
         ("Emotion Analysis", test_emotion_analysis),
         ("Report Generator", test_report_generator),
-        ("Zoom Modules", test_zoom_modules),
     ]
     
     passed = 0

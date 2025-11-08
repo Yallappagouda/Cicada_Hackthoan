@@ -38,7 +38,6 @@ const Layout = () => {
     if (path.includes('/resume-analysis')) return 'Resume Analysis'
     if (path.includes('/ai-interview')) return 'AI Interview'
     if (path.includes('/assessments')) return 'Assessment Management'
-    if (path.includes('/zoom-interview')) return 'Zoom Interview'
     return 'Dashboard'
   }
 

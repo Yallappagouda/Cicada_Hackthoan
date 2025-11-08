@@ -8,10 +8,14 @@ class Database {
   }
 
   async connect(retries = 3, delay = 2000) {
-    const uri = process.env.DATABASE_URL || "mongodb://127.0.0.1:27017/HRMS";
+    const uri = process.env.DATABASE_URL || "mongodb://127.0.0.1:27017/fwc_hrms";
     
     // Normalize URI to use IPv4 if it's localhost
     const normalizedUri = uri.replace(/mongodb:\/\/localhost:/, 'mongodb://127.0.0.1:');
+    
+    // Extract database name from URI
+    const dbNameMatch = normalizedUri.match(/\/([^?\/]+)(\?|$)/);
+    const dbName = dbNameMatch ? dbNameMatch[1] : 'fwc_hrms';
     
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
@@ -23,11 +27,11 @@ class Database {
         });
 
         await this.client.connect();
-        this.db = this.client.db('HRMS');
+        this.db = this.client.db(dbName);
         this.isConnected = true;
         
         console.log('✅ Connected to MongoDB successfully');
-        console.log('📊 Database: HRMS');
+        console.log(`📊 Database: ${dbName}`);
         
         return this.db;
       } catch (error) {
